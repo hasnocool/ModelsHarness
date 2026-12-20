@@ -12,15 +12,16 @@
 - [x] Implement asynchronous raw/normalized snapshot persistence.
 - [x] Add initial invariant and persistence tests.
 - [x] Connect provider discovery, archival, and registry updates through ModelIntelligence.
+- [x] Implement NVIDIA /v1/models catalog adapter with Bearer auth and conservative normalization.
+- [x] Implement OpenRouter all-modalities catalog adapter with pagination and conservative normalization.
+- [x] Add provider fixture-normalization tests; live credentials are not required by unit tests.
 
 ## Next implementation waves
 
-### Wave 1 — Provider adapters
-- [ ] Implement NVIDIA API discovery adapter.
-- [ ] Implement OpenRouter discovery adapter.
-- [ ] Preserve provider-native metadata and pagination.
-- [ ] Add fixture-based tests from sanitized API responses.
-- [ ] Add credential loading from environment/secret store; never persist secrets.
+### Wave 1 — Provider adapters (initial implementation complete; hardening remains)
+- [ ] Add sanitized captured-response fixtures and live opt-in catalog smoke tests.
+- [ ] Add byte-exact raw HTTP body archival alongside parsed JSON.
+- [ ] Validate provider response identity and pagination totals.
 
 ### Wave 2 — Verification and availability
 - [ ] Add provider-neutral inference probe contract.
