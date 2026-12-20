@@ -6,7 +6,7 @@
 - [x] OpenRouter all-modality catalog pagination and metadata normalization.
 - [x] Bounded OpenAI-compatible streaming inference probe with TTFT, total latency, throughput, timeouts, cancellation, and Retry-After capture.
 - [x] Mocked provider and SSE tests added (CI execution still required).
-- [x] Account-scoped OpenRouter eligibility verification through authenticated /auth/key.
+- [x] Account-scoped OpenRouter eligibility verification through authenticated /api/v1/key, including free-model daily quota capture.
 - [x] Fail-closed handling for unknown pricing and unsupported account-verification providers.
 - [x] Async SQLite history schema and embedded migrations for model snapshots, measurements, eligibility, and routing decisions.
 - [x] Safe dispatcher revalidates account eligibility immediately before transport dispatch and enforces free-only policy.

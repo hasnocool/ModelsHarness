@@ -21,6 +21,8 @@ pub trait EligibilityVerifier: Send + Sync {
     async fn verify(&self, account_scope: &str, model: &ModelRecord) -> Result<ModelEligibility, EligibilityError>;
 }
 
+const OPENROUTER_KEY_ENDPOINT: &str = "https://openrouter.ai/api/v1/key";
+
 pub struct OpenRouterEligibilityVerifier {
     client: Client,
     api_key: String,
@@ -28,7 +30,11 @@ pub struct OpenRouterEligibilityVerifier {
 }
 
 impl OpenRouterEligibilityVerifier {
-    pub fn new(api_key: impl Into<String>, account_endpoint: &str) -> Result<Self, EligibilityError> {
+    pub fn new(api_key: impl Into<String>) -> Result<Self, EligibilityError> {
+        Self::with_endpoint(api_key, OPENROUTER_KEY_ENDPOINT)
+    }
+
+    pub fn with_endpoint(api_key: impl Into<String>, account_endpoint: &str) -> Result<Self, EligibilityError> {
         let endpoint = Url::parse(account_endpoint)
             .map_err(|e| EligibilityError::InvalidResponse(format!("invalid account endpoint: {e}")))?;
         if endpoint.scheme() != "https" && !endpoint.host_str().is_some_and(|h| h == "localhost" || h == "127.0.0.1") {
@@ -62,10 +68,13 @@ impl EligibilityVerifier for OpenRouterEligibilityVerifier {
         let payload: Value = response.json().await
             .map_err(|e| EligibilityError::InvalidResponse(format!("invalid account JSON: {e}")))?;
         let data = payload.get("data").ok_or_else(|| EligibilityError::InvalidResponse("missing data object".into()))?;
-        let limit = number(data.get("limit"));
+        let limit_remaining = number(data.get("limit_remaining"));
         let usage = number(data.get("usage"));
-        let requests_per_interval = data.pointer("/rate_limit/requests").and_then(Value::as_u64);
-        let interval = data.pointer("/rate_limit/interval").and_then(Value::as_str).unwrap_or_default();
+        let free_daily = data.get("free_model_daily_requests");
+        let is_free_variant = model.model_id.ends_with(":free");
+        let daily_limit = free_daily.and_then(|v| v.get("limit")).and_then(Value::as_u64);
+        let daily_remaining = free_daily.and_then(|v| v.get("remaining")).and_then(Value::as_u64);
+        let credential_fingerprint = credential_fingerprint(&self.api_key);
         let status = match model.pricing.classification {
             PricingClassification::VerifiedFree
                 if model.pricing.input_per_million == Some(0.0)
@@ -75,8 +84,9 @@ impl EligibilityVerifier for OpenRouterEligibilityVerifier {
             _ => Eligibility::Unknown,
         };
         let quota = QuotaSnapshot {
-            requests_per_minute: if interval.eq_ignore_ascii_case("minute") { requests_per_interval } else { None },
-            requests_per_day: if interval.eq_ignore_ascii_case("day") { requests_per_interval } else { None },
+            requests_per_minute: if is_free_variant { Some(20) } else { None },
+            requests_per_day: if is_free_variant { daily_limit } else { None },
+            remaining_requests: if is_free_variant { daily_remaining } else { None },
             ..Default::default()
         };
         Ok(ModelEligibility {
@@ -85,10 +95,16 @@ impl EligibilityVerifier for OpenRouterEligibilityVerifier {
             account_scope: account_scope.to_owned(),
             status,
             verified_at: Some(Utc::now()),
-            evidence: format!("OpenRouter /auth/key authenticated; catalog pricing classification={:?}; account usage={:?}; account limit={:?}", model.pricing.classification, usage, limit),
+            evidence: format!("OpenRouter GET /api/v1/key authenticated; credential_sha256={credential_fingerprint}; catalog pricing classification={:?}; key usage={:?}; key limit remaining USD={:?}", model.pricing.classification, usage, limit_remaining),
             quota,
         })
     }
+}
+
+fn credential_fingerprint(key: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let digest = Sha256::digest(key.as_bytes());
+    digest.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 fn number(value: Option<&Value>) -> Option<f64> {
@@ -101,6 +117,7 @@ mod tests {
 
     #[test]
     fn refuses_insecure_remote_account_endpoint() {
-        assert!(OpenRouterEligibilityVerifier::new("key", "http://example.com/api/v1/auth/key").is_err());
+        assert!(OpenRouterEligibilityVerifier::with_endpoint("key", "http://example.com/api/v1/key").is_err());
     }
+
 }
