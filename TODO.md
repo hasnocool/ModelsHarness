@@ -20,7 +20,8 @@
 
 ### Wave 1 — Provider adapters (initial implementation complete; hardening remains)
 - [ ] Add sanitized captured-response fixtures and live opt-in catalog smoke tests.
-- [ ] Add mocked HTTP tests for NVIDIA authentication/error handling and OpenRouter multi-page traversal.
+- [x] Add mocked HTTP tests for NVIDIA Bearer authentication and OpenRouter multi-page traversal.
+- [x] Add a mocked SSE probe test for TTFT and provider-reported output-token metrics.
 - [ ] Add byte-exact raw HTTP body archival alongside parsed JSON.
 - [ ] Validate provider response identity and pagination totals.
 

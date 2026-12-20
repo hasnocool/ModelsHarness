@@ -116,6 +116,32 @@ mod tests {
         assert_eq!(model.pricing.classification, PricingClassification::Unknown);
     }
 
+
+    #[tokio::test]
+    async fn sends_bearer_auth_and_parses_mock_catalog() {
+        use tokio::{io::{AsyncReadExt, AsyncWriteExt}, net::TcpListener};
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut request = [0_u8; 4096];
+            let count = socket.read(&mut request).await.unwrap();
+            let request = String::from_utf8_lossy(&request[..count]).to_ascii_lowercase();
+            assert!(request.contains("authorization: bearer test-secret"));
+            let body = r#"{"data":[{"id":"nvidia/mock-model","owned_by":"nvidia"}]}"#;
+            let response = format!(
+                "HTTP/1.1 200 OK\\r\\ncontent-type: application/json\\r\\ncontent-length: {}\\r\\nconnection: close\\r\\n\\r\\n{}",
+                body.len(), body
+            );
+            socket.write_all(response.as_bytes()).await.unwrap();
+        });
+        let provider = NvidiaProvider::with_base_url("test-secret", &format!("http://{address}/v1/")).unwrap();
+        let snapshot = provider.discover_models().await.unwrap();
+        server.await.unwrap();
+        assert_eq!(snapshot.models.len(), 1);
+        assert_eq!(snapshot.models[0].model_id, "nvidia/mock-model");
+    }
+
     #[test]
     fn rejects_non_https_remote_endpoint() {
         assert!(NvidiaProvider::with_base_url("key", "http://example.com/v1/").is_err());

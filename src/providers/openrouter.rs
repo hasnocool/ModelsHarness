@@ -193,6 +193,39 @@ mod tests {
         assert!(model.verified_capabilities.is_empty());
     }
 
+
+    #[tokio::test]
+    async fn follows_all_catalog_pages_and_preserves_each_page_payload() {
+        use tokio::{io::{AsyncReadExt, AsyncWriteExt}, net::TcpListener};
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let first = serde_json::json!({
+            "data":[{"id":"vendor/page-one","pricing":{"prompt":"0","completion":"0"}}],
+            "links":{"next":format!("http://{address}/page-2")}
+        }).to_string();
+        let second = serde_json::json!({
+            "data":[{"id":"vendor/page-two","pricing":{"prompt":"0","completion":"0"}}],
+            "links":{"next":null}
+        }).to_string();
+        tokio::spawn(async move {
+            for body in [first, second] {
+                let (mut socket, _) = listener.accept().await.unwrap();
+                let mut request = [0_u8; 2048];
+                let _ = socket.read(&mut request).await.unwrap();
+                let response = format!(
+                    "HTTP/1.1 200 OK\\r\\ncontent-type: application/json\\r\\ncontent-length: {}\\r\\nconnection: close\\r\\n\\r\\n{}",
+                    body.len(), body
+                );
+                socket.write_all(response.as_bytes()).await.unwrap();
+            }
+        });
+        let provider = OpenRouterProvider::with_catalog_url(None, &format!("http://{address}/models")).unwrap();
+        let snapshot = provider.discover_models().await.unwrap();
+        assert_eq!(snapshot.models.len(), 2);
+        assert_eq!(snapshot.raw_payload["page_count"], 2);
+        assert_eq!(snapshot.raw_payload["pages"][1]["data"][0]["id"], "vendor/page-two");
+    }
+
     #[test]
     fn unknown_pricing_is_not_free() {
         let model = normalize_model(&json!({"id":"vendor/unknown","pricing":{}})).unwrap();

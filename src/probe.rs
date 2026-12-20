@@ -163,6 +163,37 @@ mod tests {
         assert!(ProbeConfig::new("test", "http://example.com/v1/chat/completions", None).is_err());
     }
 
+
+    #[tokio::test]
+    async fn measures_stream_ttft_and_provider_reported_token_throughput() {
+        use tokio::{io::{AsyncReadExt, AsyncWriteExt}, net::TcpListener};
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut request = [0_u8; 4096];
+            let _ = socket.read(&mut request).await.unwrap();
+            let body = concat!(
+                "data: {\\\"choices\\\":[{\\\"delta\\\":{\\\"content\\\":\\\"hello\\\"}}]}\\n\\n",
+                "data: {\\\"choices\\\":[{\\\"delta\\\":{\\\"content\\\":\\\" world\\\"}}],\\\"usage\\\":{\\\"completion_tokens\\\":2}}\\n\\n",
+                "data: [DONE]\\n\\n"
+            );
+            let response = format!(
+                "HTTP/1.1 200 OK\\r\\ncontent-type: text/event-stream\\r\\ncontent-length: {}\\r\\nconnection: close\\r\\n\\r\\n{}",
+                body.len(), body
+            );
+            socket.write_all(response.as_bytes()).await.unwrap();
+        });
+        let config = ProbeConfig::new("test", &format!("http://{address}/v1/chat/completions"), None).unwrap();
+        let probe = StreamingProbe::new(config).unwrap();
+        let result = probe.run(ProbeRequest { model_id: "mock".into(), prompt: "hello".into(), max_tokens: 8 }).await.unwrap();
+        server.await.unwrap();
+        assert_eq!(result.status, AvailabilityStatus::Available);
+        assert!(result.measurement.ttft_ms.is_some());
+        assert_eq!(result.measurement.output_tokens, Some(2));
+        assert!(!result.output_tokens_estimated);
+    }
+
     #[tokio::test]
     async fn enforces_nonzero_concurrency() {
         let config = ProbeConfig::new("test", "https://example.com/v1/chat/completions", None).unwrap();
