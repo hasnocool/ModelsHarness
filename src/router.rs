@@ -9,7 +9,7 @@ pub struct RouteRequirements {
     pub require_available: bool,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RouteCandidate {
     pub provider: String,
     pub model_id: String,
