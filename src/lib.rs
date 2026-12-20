@@ -6,5 +6,6 @@ pub mod model;
 pub mod persistence;
 pub mod registry;
 pub mod router;
+pub mod service;
 
 pub use model::{Capability, ModelId, ModelRecord, ProviderId};
