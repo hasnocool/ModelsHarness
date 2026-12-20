@@ -1,7 +1,10 @@
 //! ModelsHarness: provider-independent model intelligence and routing.
 pub mod availability;
 pub mod cost;
+pub mod database;
 pub mod discovery;
+pub mod dispatch;
+pub mod eligibility;
 pub mod model;
 pub mod persistence;
 pub mod probe;
