@@ -10,6 +10,8 @@ pub enum DatabaseError {
     Sql(#[from] sqlx::Error),
     #[error("serialization failed: {0}")]
     Serialization(#[from] serde_json::Error),
+    #[error("database migration failed: {0}")]
+    Migration(#[from] sqlx::migrate::MigrateError),
 }
 
 #[derive(Clone)]
@@ -18,8 +20,8 @@ pub struct HistoryDatabase { pool: SqlitePool }
 impl HistoryDatabase {
     pub async fn connect(path: impl AsRef<Path>) -> Result<Self, DatabaseError> {
         let path = path.as_ref();
-        if let Some(parent) = path.parent() {
-            tokio::fs::create_dir_all(parent).await.map_err(|e| sqlx::Error::Io(e.into()))?;
+        if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+            tokio::fs::create_dir_all(parent).await.map_err(|e| sqlx::Error::Io(e))?;
         }
         let options = SqliteConnectOptions::from_str(&format!("sqlite://{}", path.display()))?
             .create_if_missing(true)
