@@ -20,13 +20,15 @@
 
 ### Wave 1 — Provider adapters (initial implementation complete; hardening remains)
 - [ ] Add sanitized captured-response fixtures and live opt-in catalog smoke tests.
+- [ ] Add mocked HTTP tests for NVIDIA authentication/error handling and OpenRouter multi-page traversal.
 - [ ] Add byte-exact raw HTTP body archival alongside parsed JSON.
 - [ ] Validate provider response identity and pagination totals.
 
 ### Wave 2 — Verification and availability
-- [ ] Add provider-neutral inference probe contract.
-- [ ] Measure TTFT, total latency, tokens/second, and request outcome.
-- [ ] Add bounded concurrency, timeouts, cooldowns, and Retry-After handling.
+- [x] Add provider-neutral OpenAI-compatible streaming inference probe.
+- [x] Measure TTFT, total latency, output tokens, and tokens/second (provider-reported or explicitly estimated).
+- [x] Add bounded concurrency, request timeouts, cancellation by future drop, and Retry-After capture.
+- [ ] Add provider-specific payload differences and retry/cooldown scheduling.
 - [ ] Add stale-measurement policy and health history.
 - [ ] Verify tool calling, structured output, streaming, context, and modality claims with probes where possible.
 

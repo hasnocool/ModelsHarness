@@ -16,6 +16,10 @@ pub struct PerformanceMeasurement {
     pub http_status: Option<u16>,
     pub error: Option<String>,
     pub sample_size: u32,
+    #[serde(default)]
+    pub output_tokens: Option<u64>,
+    #[serde(default)]
+    pub output_tokens_estimated: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

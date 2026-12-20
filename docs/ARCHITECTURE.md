@@ -22,7 +22,7 @@ ModelRegistry is the canonical unfiltered in-memory catalog. Records are keyed b
 
 ### 3. Availability and performance
 
-AvailabilityIndex is separate from the catalog. Each health record includes status, measurement time, TTFT in milliseconds, total latency, tokens per second, HTTP status, and error evidence. Unknown and stale measurements must not be silently promoted to available. Real probe implementations are not yet present.
+AvailabilityIndex is separate from the catalog. Each health record includes status, measurement time, TTFT in milliseconds, total latency, tokens per second, HTTP status, and error evidence. Unknown and stale measurements must not be silently promoted to available. `StreamingProbe` sends an OpenAI-compatible streaming chat completion request, records TTFT from the first non-empty content delta, total latency, and throughput. It uses a shared semaphore, a request timeout, and cancellation-safe future ownership. Provider-reported completion-token usage is preferred; a character-based estimate is explicitly flagged when usage is absent. Retry-After is captured as a duration, but retry scheduling/cooldowns remain future work.
 
 ### 4. Free-tier eligibility and cost control
 

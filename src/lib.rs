@@ -4,6 +4,7 @@ pub mod cost;
 pub mod discovery;
 pub mod model;
 pub mod persistence;
+pub mod probe;
 pub mod providers;
 pub mod registry;
 pub mod router;
