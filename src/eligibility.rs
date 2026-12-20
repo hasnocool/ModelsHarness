@@ -115,6 +115,50 @@ fn number(value: Option<&Value>) -> Option<f64> {
 mod tests {
     use super::*;
 
+
+    #[tokio::test]
+    async fn verifies_account_key_and_captures_free_model_daily_quota() {
+        use crate::model::{Pricing, PricingClassification};
+        use tokio::{io::{AsyncReadExt, AsyncWriteExt}, net::TcpListener};
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut request = [0_u8; 2048];
+            let count = socket.read(&mut request).await.unwrap();
+            let request = String::from_utf8_lossy(&request[..count]).to_ascii_lowercase();
+            assert!(request.contains("authorization: bearer test-key"));
+            let body = r#"{"data":{"label":"test-key","is_free_tier":true,"free_model_daily_requests":{"used":7,"limit":50,"remaining":43},"usage":0.0,"limit_remaining":null}}"#;
+            let response = format!(
+                "HTTP/1.1 200 OK\\r\\ncontent-type: application/json\\r\\ncontent-length: {}\\r\\nconnection: close\\r\\n\\r\\n{}",
+                body.len(), body
+            );
+            socket.write_all(response.as_bytes()).await.unwrap();
+        });
+        let verifier = OpenRouterEligibilityVerifier::with_endpoint(
+            "test-key", &format!("http://{address}/api/v1/key")
+        ).unwrap();
+        let model = ModelRecord {
+            provider: "openrouter".into(),
+            model_id: "vendor/model:free".into(),
+            display_name: None, family: None, context_window: Some(4096), max_output_tokens: None,
+            input_modalities: Default::default(), output_modalities: Default::default(),
+            advertised_capabilities: Default::default(), verified_capabilities: Default::default(),
+            pricing: Pricing {
+                input_per_million: Some(0.0), output_per_million: Some(0.0),
+                currency: Some("USD".into()), classification: PricingClassification::VerifiedFree,
+            },
+            source: "fixture".into(), discovered_at: Utc::now(), metadata: Value::Null,
+        };
+        let eligibility = verifier.verify("account-test", &model).await.unwrap();
+        server.await.unwrap();
+        assert_eq!(eligibility.status, Eligibility::VerifiedFree);
+        assert_eq!(eligibility.quota.requests_per_minute, Some(20));
+        assert_eq!(eligibility.quota.requests_per_day, Some(50));
+        assert_eq!(eligibility.quota.remaining_requests, Some(43));
+        assert!(!eligibility.evidence.contains("test-key"));
+    }
+
     #[test]
     fn refuses_insecure_remote_account_endpoint() {
         assert!(OpenRouterEligibilityVerifier::with_endpoint("key", "http://example.com/api/v1/key").is_err());
